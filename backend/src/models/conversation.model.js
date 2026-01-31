@@ -1,4 +1,3 @@
-// backend/models/Conversation.js
 import mongoose from "mongoose";
 
 const conversationSchema = new mongoose.Schema(
@@ -9,11 +8,25 @@ const conversationSchema = new mongoose.Schema(
       required: true,
     },
     lastMessage: {
-      type: String,
+      text: String,
+      senderId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+      },
+      createdAt: {
+        type: Date,
+        default: Date.now,
+      },
+    },
+    unreadCount: {
+      type: Map, // key: userId, value: Number
+      of: Number,
+      default: {},
     },
   },
   { timestamps: true }
 );
 
 const Conversation = mongoose.model("Conversation", conversationSchema);
-export default Conversation;
+
+export default Conversation;  // <--- this is the default export

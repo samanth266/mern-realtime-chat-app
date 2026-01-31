@@ -85,17 +85,24 @@ export const sendMessage = async (req, res) => {
       conversation = new Conversation({
         members: [senderId, receiverId],
         lastMessage: text || (imageUrl ? "Image" : ""),
+        unreadCount: {
+          [receiverId]: 1,
+          [senderId]: 0,
+        },
       });
     } else {
       // Update last message and timestamp
       conversation.lastMessage = text || (imageUrl ? "Image" : "");
       conversation.updatedAt = Date.now();
+
+      const prevCount = conversation.unreadCount?.get(receiverId.toString()) || 0;
+      conversation.unreadCount.set(receiverId.toString(), prevCount + 1);
     }
 
     await conversation.save();
     // --- Conversation logic end ---
 
-    // 🔄 Emit via Socket.IO if receiver is online
+    //Emit via Socket.IO if receiver is online
     const receiverSocketId = getReceiverSocketId(receiverId);
 
     // 🔔 Create a notification for the receiver

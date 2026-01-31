@@ -3,6 +3,8 @@ import toast from "react-hot-toast";
 import { axiosInstance } from "../lib/axios";
 import { useAuthStore } from "./useAuthStore";
 
+
+
 export const useChatStore = create((set, get) => ({
   messages: [],
   users: [],
@@ -59,6 +61,18 @@ export const useChatStore = create((set, get) => ({
     }
   },
 
+  loadConversations: async () => {
+    const { authUser } = useAuthStore.getState();
+    if (!authUser?._id) return;
+
+    try {
+      const res = await axiosInstance.get(`/conversations/${authUser._id}`);
+      set({ conversations: res.data });
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to load conversations");
+    }
+  },
+
   // --- Socket subscription ---
 
   socketListenerAdded: false, // flag to prevent multiple listeners
@@ -67,13 +81,13 @@ export const useChatStore = create((set, get) => ({
     const socket = useAuthStore.getState().socket;
     if (!socket) return;
 
-    if (get().socketListenerAdded) return; // already listening
+    if (get().socketListenerAdded) return;
 
+    // 🔔 Listen for new messages
     socket.on("newMessage", (newMessage) => {
       const selectedUser = get().selectedUser;
       if (!selectedUser) return;
 
-      // Only add if message is relevant to selected chat
       const isRelevant =
         newMessage.senderId === selectedUser._id ||
         newMessage.receiverId === selectedUser._id;
@@ -82,6 +96,15 @@ export const useChatStore = create((set, get) => ({
 
       set((state) => ({
         messages: [...state.messages, newMessage],
+      }));
+    });
+
+    // ✅ Listen for updated conversations
+    socket.on("conversationUpdated", (updatedConversation) => {
+      set((state) => ({
+        conversations: state.conversations.map((conv) =>
+          conv._id === updatedConversation._id ? updatedConversation : conv
+        ),
       }));
     });
 

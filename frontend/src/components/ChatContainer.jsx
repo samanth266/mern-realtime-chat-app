@@ -7,6 +7,7 @@ import MessageSkeleton from "./skeletons/MessageSkeleton";
 import { useAuthStore } from "../store/useAuthStore";
 import { formatMessageTime } from "../lib/utils";
 
+
 const ChatContainer = () => {
   const {
     messages,
@@ -15,17 +16,53 @@ const ChatContainer = () => {
     selectedUser,
     subscribeToMessages,
     unsubscribeFromMessages,
+    conversations,
   } = useChatStore();
+
   const { authUser } = useAuthStore();
+  const socket = useAuthStore.getState().socket;
+
+
   const messageEndRef = useRef(null);
 
-  useEffect(() => {
-    getMessages(selectedUser._id);
+  // Find the conversationId involving authUser and selectedUser
+  const conversation = conversations.find(
+    (conv) =>
+      conv.members.some((m) => m._id === authUser._id) &&
+      conv.members.some((m) => m._id === selectedUser._id)
+  );
+  const conversationId = conversation?._id;
 
+  useEffect(() => {
+    if (!selectedUser?._id || !authUser?._id) return;
+
+    getMessages(selectedUser._id);
     subscribeToMessages();
 
+    const socket = useAuthStore.getState().socket;
+
+    console.log("📡 Socket:", socket);
+    console.log("✅ Connected:", socket?.connected);
+    console.log("💬 Conversation ID:", conversationId);
+
+    if (socket && socket.connected && conversationId) {
+      socket.emit("markConversationAsRead", {
+        conversationId,
+        userId: authUser._id,
+      });
+    }
+
     return () => unsubscribeFromMessages();
-  }, [selectedUser._id, getMessages, subscribeToMessages, unsubscribeFromMessages]);
+  }, [
+    selectedUser?._id,
+    conversationId,
+    authUser._id,
+    getMessages,
+    subscribeToMessages,
+    unsubscribeFromMessages,
+  ]);
+
+
 
   useEffect(() => {
     if (messageEndRef.current && messages) {
@@ -89,4 +126,5 @@ const ChatContainer = () => {
     </div>
   );
 };
+
 export default ChatContainer;
